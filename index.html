@@ -344,16 +344,14 @@ stage.addEventListener("touchstart", event => {
     }
 
     updateDisplay();
-    i    showDiagnostics("touchstart", event.touches.length);
-    if (fingers.size >= 2) {
-        startCountdown();
-    }
+    showDiagnostics("touchstart", event.touches.length);
+    startCountdown();
 }, { passive: false });
 
 stage.addEventListener("touchmove", event => {
     event.preventDefault();
 
-    i    if (event.type === "touchcancel") {
+  if (event.type === "touchcancel") {
         cancellationCount++;
     }
 
