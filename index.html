@@ -173,7 +173,12 @@ h1 {
         <div class="ring two"></div>
         <div id="empty">☝️<br><br>Everyone, place a finger</div>
     </div>
-
+<div id="diagnostics" style="position:absolute;top:12px;left:12px;z-index:5;background:#000;padding:10px;font-size:13px;">
+    Safari touches: <span id="rawTouches">0</span><br>
+    App fingers: <span id="trackedTouches">0</span><br>
+    Last event: <span id="lastTouchEvent">none</span><br>
+    Cancellations: <span id="cancelCount">0</span>
+</div>
     <div id="bottom">
         <div id="count">0 / 10 fingers on screen</div>
         <div id="label">WAITING FOR PLAYERS</div>
@@ -199,7 +204,19 @@ let interval = null;
 let hasPicked = false;
 let winnerID = null;
 let winnerPoint = null;
+const rawTouchesText = document.getElementById("rawTouches");
+const trackedTouchesText = document.getElementById("trackedTouches");
+const lastTouchEventText = document.getElementById("lastTouchEvent");
+const cancelCountText = document.getElementById("cancelCount");
 
+let cancellationCount = 0;
+
+function showDiagnostics(eventName, rawCount) {
+    rawTouchesText.textContent = rawCount;
+    trackedTouchesText.textContent = fingers.size;
+    lastTouchEventText.textContent = eventName;
+    cancelCountText.textContent = cancellationCount;
+}
 function updateDisplay() {
     countText.textContent = fingers.size + " / 10 fingers on screen";
 
@@ -327,7 +344,7 @@ stage.addEventListener("touchstart", event => {
     }
 
     updateDisplay();
-
+    i    showDiagnostics("touchstart", event.touches.length);
     if (fingers.size >= 2) {
         startCountdown();
     }
@@ -336,6 +353,11 @@ stage.addEventListener("touchstart", event => {
 stage.addEventListener("touchmove", event => {
     event.preventDefault();
 
+    i    if (event.type === "touchcancel") {
+        cancellationCount++;
+    }
+
+    showDiagnostics(event.type, event.touches.length);
     if (hasPicked) return;
 
     const rect = stage.getBoundingClientRect();
@@ -350,6 +372,7 @@ stage.addEventListener("touchmove", event => {
     }
 
     updateDisplay();
+        showDiagnostics("touchmove", event.touches.length);
 }, { passive: false });
 
 function removeTouches(event) {
