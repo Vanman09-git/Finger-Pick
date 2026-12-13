@@ -375,7 +375,11 @@ stage.addEventListener("touchmove", event => {
 
 function removeTouches(event) {
     event.preventDefault();
+    if (event.type === "touchcancel") {
+        cancellationCount++;
+    }
 
+    showDiagnostics(event.type, event.touches.length);
     for (const touch of event.changedTouches) {
         fingers.delete(touch.identifier);
     }
