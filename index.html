@@ -309,49 +309,56 @@ function resetGame() {
     updateDisplay();
 }
 
-stage.addEventListener("pointerdown", event => {
+
+stage.addEventListener("touchstart", event => {
     event.preventDefault();
 
     if (hasPicked) return;
-    if (fingers.size >= 10) return;
 
-    if (!fingers.has(event.pointerId)) {
-        const rect = stage.getBoundingClientRect();
+    const rect = stage.getBoundingClientRect();
 
-        fingers.set(event.pointerId, {
-            x: event.clientX - rect.left,
-            y: event.clientY - rect.top
+    for (const touch of event.changedTouches) {
+        if (fingers.size >= 10) break;
+
+        fingers.set(touch.identifier, {
+            x: touch.clientX - rect.left,
+            y: touch.clientY - rect.top
         });
     }
-
-    try {
-        stage.setPointerCapture(event.pointerId);
-    } catch (e) {}
 
     updateDisplay();
 
     if (fingers.size >= 2) {
         startCountdown();
     }
-});
+}, { passive: false });
 
-stage.addEventListener("pointermove", event => {
-    if (!fingers.has(event.pointerId) || hasPicked) return;
+stage.addEventListener("touchmove", event => {
+    event.preventDefault();
+
+    if (hasPicked) return;
 
     const rect = stage.getBoundingClientRect();
 
-    fingers.set(event.pointerId, {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top
-    });
+    for (const touch of event.touches) {
+        if (!fingers.has(touch.identifier)) continue;
+
+        fingers.set(touch.identifier, {
+            x: touch.clientX - rect.left,
+            y: touch.clientY - rect.top
+        });
+    }
 
     updateDisplay();
-});
+}, { passive: false });
 
-function removeFinger(event) {
-    if (!fingers.has(event.pointerId)) return;
+function removeTouches(event) {
+    event.preventDefault();
 
-    fingers.delete(event.pointerId);
+    for (const touch of event.changedTouches) {
+        fingers.delete(touch.identifier);
+    }
+
     updateDisplay();
 
     if (hasPicked) {
@@ -366,9 +373,9 @@ function removeFinger(event) {
     }
 }
 
-stage.addEventListener("pointerup", removeFinger);
-stage.addEventListener("pointercancel", removeFinger);
-stage.addEventListener("lostpointercapture", removeFinger);
+stage.addEventListener("touchend", removeTouches, { passive: false });
+stage.addEventListener("touchcancel", removeTouches, { passive: false });
+
 
 updateDisplay();
 </script>
