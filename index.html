@@ -1,0 +1,376 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finger Picker">
+<meta name="theme-color" content="#141329">
+<title>Finger Picker</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    background: linear-gradient(135deg, #14192f, #29204d);
+    color: white;
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    height: 100dvh;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+}
+
+#app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 35px 20px 25px;
+}
+
+.header {
+    text-align: center;
+    z-index: 2;
+}
+
+.brand {
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    color: #aaa9c5;
+}
+
+h1 {
+    font-size: 34px;
+    margin: 12px 0;
+}
+
+#instruction {
+    color: #b5b4cb;
+    font-size: 15px;
+}
+
+#stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    touch-action: none;
+    z-index: 1;
+}
+
+.ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border: 1px solid rgba(255,255,255,.06);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.ring.one {
+    width: 250px;
+    height: 250px;
+}
+
+.ring.two {
+    width: 330px;
+    height: 330px;
+}
+
+.finger {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #31d8ff;
+    border: 3px solid white;
+    box-shadow: 0 0 18px rgba(49,216,255,.6);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.finger.winner {
+    width: 49px;
+    height: 49px;
+    background: #35e879;
+    box-shadow: 0 0 25px #35e879;
+}
+
+#empty {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: rgba(255,255,255,.35);
+    text-align: center;
+    pointer-events: none;
+    font-size: 17px;
+}
+
+#bottom {
+    position: absolute;
+    bottom: max(30px, env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    text-align: center;
+    z-index: 3;
+    pointer-events: none;
+}
+
+#count {
+    color: #aaa9c5;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+#label {
+    color: #aaa9c5;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    margin-top: 22px;
+}
+
+#timer {
+    font-size: 68px;
+    font-weight: 900;
+    color: #31d8ff;
+    margin-top: 4px;
+}
+
+#result {
+    font-size: 24px;
+    font-weight: 900;
+    color: #35e879;
+    margin-top: 20px;
+}
+
+</style>
+</head>
+
+<body>
+<div id="app">
+
+    <div class="header">
+        <div class="brand">FINGER PICKER</div>
+        <h1 id="title">Who goes first?</h1>
+        <div id="instruction">
+            Everyone, place a finger on the screen.
+        </div>
+    </div>
+
+    <div id="stage">
+        <div class="ring one"></div>
+        <div class="ring two"></div>
+        <div id="empty">☝️<br><br>Everyone, place a finger</div>
+    </div>
+
+    <div id="bottom">
+        <div id="count">0 / 10 fingers on screen</div>
+        <div id="label">WAITING FOR PLAYERS</div>
+        <div id="timer"></div>
+        <div id="result"></div>
+    </div>
+
+</div>
+
+<script>
+const stage = document.getElementById("stage");
+const countText = document.getElementById("count");
+const label = document.getElementById("label");
+const timerText = document.getElementById("timer");
+const result = document.getElementById("result");
+const title = document.getElementById("title");
+const instruction = document.getElementById("instruction");
+const empty = document.getElementById("empty");
+
+let fingers = new Map();
+let countdown = 5;
+let interval = null;
+let hasPicked = false;
+let winnerID = null;
+let winnerPoint = null;
+
+function updateDisplay() {
+    countText.textContent = fingers.size + " / 10 fingers on screen";
+
+    empty.style.display = fingers.size === 0 ? "block" : "none";
+
+    document.querySelectorAll(".finger").forEach(el => el.remove());
+
+    fingers.forEach((finger, id) => {
+        const dot = document.createElement("div");
+        dot.className = "finger" +
+            (id === winnerID ? " winner" : "");
+
+        dot.style.left = finger.x + "px";
+        dot.style.top = finger.y + "px";
+
+        stage.appendChild(dot);
+    });
+
+    if (hasPicked && winnerPoint) {
+        const dot = document.createElement("div");
+        dot.className = "finger winner";
+        dot.style.left = winnerPoint.x + "px";
+        dot.style.top = winnerPoint.y + "px";
+        stage.appendChild(dot);
+    }
+}
+
+function startCountdown() {
+    if (interval !== null || fingers.size < 2 || hasPicked) return;
+
+    countdown = 5;
+    label.textContent = "PICKING IN";
+    timerText.textContent = countdown;
+
+    title.textContent = "Get ready!";
+    instruction.textContent = "Keep your fingers down!";
+
+    interval = setInterval(() => {
+        countdown--;
+
+        timerText.textContent = countdown;
+
+        if (countdown <= 0) {
+            clearInterval(interval);
+            interval = null;
+            pickWinner();
+        }
+    }, 1000);
+}
+
+function cancelCountdown() {
+    if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+    }
+
+    countdown = 5;
+    timerText.textContent = "";
+    label.textContent = "WAITING FOR PLAYERS";
+    title.textContent = "Who goes first?";
+    instruction.textContent =
+        "Touch and hold with at least two fingers.";
+}
+
+function pickWinner() {
+    if (fingers.size < 2 || hasPicked) {
+        cancelCountdown();
+        return;
+    }
+
+    const players = Array.from(fingers.entries());
+    const winner = players[Math.floor(Math.random() * players.length)];
+
+    winnerID = winner[0];
+    winnerPoint = winner[1];
+    hasPicked = true;
+
+    label.textContent = "";
+    timerText.textContent = "";
+    result.textContent = "WINNER SELECTED!";
+    title.textContent = "You're up!";
+    instruction.textContent = "The highlighted finger was chosen.";
+
+    updateDisplay();
+}
+
+function resetGame() {
+    if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+    }
+
+    fingers.clear();
+    countdown = 5;
+    hasPicked = false;
+    winnerID = null;
+    winnerPoint = null;
+
+    title.textContent = "Who goes first?";
+    instruction.textContent =
+        "Everyone, place a finger on the screen.";
+
+    label.textContent = "WAITING FOR PLAYERS";
+    timerText.textContent = "";
+    result.textContent = "";
+
+    updateDisplay();
+}
+
+stage.addEventListener("pointerdown", event => {
+    event.preventDefault();
+
+    if (hasPicked) return;
+    if (fingers.size >= 10) return;
+
+    if (!fingers.has(event.pointerId)) {
+        const rect = stage.getBoundingClientRect();
+
+        fingers.set(event.pointerId, {
+            x: event.clientX - rect.left,
+            y: event.clientY - rect.top
+        });
+    }
+
+    try {
+        stage.setPointerCapture(event.pointerId);
+    } catch (e) {}
+
+    updateDisplay();
+
+    if (fingers.size >= 2) {
+        startCountdown();
+    }
+});
+
+stage.addEventListener("pointermove", event => {
+    if (!fingers.has(event.pointerId) || hasPicked) return;
+
+    const rect = stage.getBoundingClientRect();
+
+    fingers.set(event.pointerId, {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top
+    });
+
+    updateDisplay();
+});
+
+function removeFinger(event) {
+    if (!fingers.has(event.pointerId)) return;
+
+    fingers.delete(event.pointerId);
+    updateDisplay();
+
+    if (hasPicked) {
+        if (fingers.size === 0) {
+            resetGame();
+        }
+        return;
+    }
+
+    if (fingers.size < 2) {
+        cancelCountdown();
+    }
+}
+
+stage.addEventListener("pointerup", removeFinger);
+stage.addEventListener("pointercancel", removeFinger);
+stage.addEventListener("lostpointercapture", removeFinger);
+
+updateDisplay();
+</script>
+</body>
+</html>
