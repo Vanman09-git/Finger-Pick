@@ -273,9 +273,9 @@ function chooseWinner() {
     instruction.textContent = "";
     hint.textContent = "Lift all fingers to play again";
 
-    setTimeout(() => {
+    winner.dot.addEventListener("animationend", () => {
     winnerScreen.classList.add("reveal");
-}, 550);
+}, { once: true });
 }
 
 function resetGame() {
