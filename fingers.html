@@ -1,0 +1,544 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101018">
+<title>Finger Picker</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #101018;
+    color: white;
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    touch-action: none;
+    user-select: none;
+}
+
+#stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at center, #242435 0%, #101018 75%);
+}
+
+#heading {
+    position: absolute;
+    top: max(45px, env(safe-area-inset-top));
+    width: 100%;
+    text-align: center;
+    pointer-events: none;
+}
+
+#heading h1 {
+    font-size: 29px;
+    letter-spacing: 3px;
+    margin: 0;
+    font-weight: 800;
+}
+
+#instruction {
+    color: #aaaabb;
+    font-size: 14px;
+    margin-top: 9px;
+}
+
+#countdown {
+    position: absolute;
+    top: 43%;
+    width: 100%;
+    text-align: center;
+    font-size: 76px;
+    font-weight: 900;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(.7);
+}
+
+#countdown.visible {
+    opacity: 1;
+    transform: scale(1);
+    transition: transform .2s ease, opacity .2s ease;
+}
+
+.dot {
+    position: absolute;
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 900;
+    text-shadow: 0 0 3px #000, 0 0 6px #000;
+    border: 4px solid rgba(255,255,255,.8);
+    box-shadow:
+        0 0 18px var(--glow),
+        0 0 42px var(--glow),
+        inset 0 0 18px rgba(255,255,255,.2);
+    pointer-events: none;
+    transition: left .04s linear, top .04s linear;
+}
+
+.dot.winner {
+    animation: winnerPulse 1.1s ease-in-out;
+    z-index: 5;
+}
+
+@keyframes winnerPulse {
+    0%, 100% {
+        transform: translate(-50%, -50%) scale(1);
+    }
+    50% {
+        transform: translate(-50%, -50%) scale(1.4);
+    }
+}
+
+#winnerScreen {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    opacity: 0;
+    pointer-events: none;
+    clip-path: circle(0 at var(--winner-x) var(--winner-y));
+}
+
+#winnerScreen.reveal {
+    opacity: 1;
+    animation: reveal .8s cubic-bezier(.15,.75,.2,1) forwards;
+}
+
+@keyframes reveal {
+    to {
+        clip-path: circle(150vmax at var(--winner-x) var(--winner-y));
+    }
+}
+
+#winnerNumber {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40vmin;
+    font-weight: 900;
+    text-shadow: 0 0 6px #000, 0 3px 25px #000;
+}
+
+#hint {
+    position: absolute;
+    bottom: max(40px, env(safe-area-inset-bottom));
+    width: 100%;
+    text-align: center;
+    color: #aaaabb;
+    font-size: 13px;
+    pointer-events: none;
+}
+#controls {
+    position: fixed;
+    bottom: calc(max(40px, env(safe-area-inset-bottom)) + 34px);
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    pointer-events: none;
+}
+
+#controls button {
+    pointer-events: auto;
+    font: 700 15px -apple-system, BlinkMacSystemFont, sans-serif;
+    color: white;
+    background: #34344a;
+    border: 2px solid #66667f;
+    border-radius: 999px;
+    padding: 12px 20px;
+}
+
+#controls button:disabled {
+    opacity: .4;
+}
+
+#controls[hidden], #controls button[hidden] {
+    display: none;
+}
+body.playing #heading,
+body.playing #hint,
+body.playing #modeButton,
+body.playing #teamButton,
+body.playing #countButton,
+body:not(.playing) #resetButton {
+    display: none;
+}
+#heading{top:calc(max(45px,env(safe-area-inset-top)) + 40px)}
+body.playing #backBtn{display:none}
+</style>
+<link rel="stylesheet" href="shared.css">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+</head>
+
+<body>
+<div id="stage">
+
+    <div id="heading">
+        <h1>FINGER PICKER</h1>
+        <div id="instruction">Place at least two fingers on the screen</div>
+    </div>
+
+    <div id="countdown"></div>
+    <div id="hint">Hold your fingers still until someone is chosen</div>
+
+    <div id="winnerScreen">
+        <div id="winnerNumber"></div>
+    </div>
+
+</div>
+
+<div id="controls">
+    <button id="modeButton" type="button">More than 5</button>
+    <button id="teamButton" type="button">Teams</button>
+    <button id="countButton" type="button" hidden>Teams: 2</button>
+    <button id="resetButton" type="button" hidden>Reset</button>
+    <button id="chooseButton" type="button" hidden disabled>Choose one</button>
+</div>
+
+<a class="back" id="backBtn" href="index.html">‹ Menu</a>
+
+<script>
+const controls = document.getElementById("controls");
+const modeButton = document.getElementById("modeButton");
+const chooseButton = document.getElementById("chooseButton");
+const stage = document.getElementById("stage");
+const countdownDisplay = document.getElementById("countdown");
+const instruction = document.getElementById("instruction");
+const hint = document.getElementById("hint");
+const winnerScreen = document.getElementById("winnerScreen");
+
+const colors = [
+    { fill: "#E6192E", glow: "#E6192E" },
+    { fill: "#1565FF", glow: "#1565FF" },
+    { fill: "#FFE500", glow: "#FFE500" },
+    { fill: "#12B83A", glow: "#12B83A" },
+    { fill: "#8E24E8", glow: "#8E24E8" },
+    { fill: "#FF7A00", glow: "#FF7A00" },
+    { fill: "#00E5F0", glow: "#00E5F0" },
+    { fill: "#FF5CC8", glow: "#FF5CC8" },
+    { fill: "#FFFFFF", glow: "#FFFFFF" },
+    { fill: "#8B5A2B", glow: "#8B5A2B" }
+];
+
+let fingers = new Map();
+let countdownTimer = null;
+let countdownValue = 5;
+let hasPicked = false;
+let tapMode = false;
+let tapDots = [];
+let canReset = false;
+let teamMode = false;
+let teamCount = 2;
+const countButton = document.getElementById("countButton");
+
+function updateChooseButton() {
+    chooseButton.disabled = tapDots.length < (teamMode ? teamCount : 2);
+}
+const teamButton = document.getElementById("teamButton");
+
+function updateDisplay() {
+    for (const [id, finger] of fingers) {
+        finger.dot.style.left = finger.x + "px";
+        finger.dot.style.top = finger.y + "px";
+    }
+}
+
+function startCountdown() {
+    if (hasPicked || countdownTimer || fingers.size < 2) return;
+
+    countdownValue = 5;
+    countdownDisplay.textContent = countdownValue;
+    countdownDisplay.classList.add("visible");
+
+    instruction.textContent = "Choosing...";
+    
+    countdownTimer = setInterval(() => {
+        if (fingers.size < 2) {
+            cancelCountdown();
+            return;
+        }
+
+        countdownValue--;
+
+        if (countdownValue > 0) {
+            countdownDisplay.textContent = countdownValue;
+        } else {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            chooseWinner();
+        }
+    }, 1000);
+}
+
+function cancelCountdown() {
+    if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+    }
+
+    countdownDisplay.classList.remove("visible");
+    instruction.textContent = "Place at least two fingers on the screen";
+}
+
+function chooseWinner() {
+    if (fingers.size < 2 || hasPicked) {
+        cancelCountdown();
+        return;
+    }
+
+    const activeFingers = Array.from(fingers.values());
+    showWinner(activeFingers[Math.floor(Math.random() * activeFingers.length)]);
+    hint.textContent = "Lift all fingers to play again";
+}
+
+function showWinner(winner) {
+    hasPicked = true;
+    controls.hidden = true;
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+
+    winner.dot.classList.add("winner");
+
+    winnerScreen.style.setProperty("--winner-x", winner.x + "px");
+    winnerScreen.style.setProperty("--winner-y", winner.y + "px");
+    winnerScreen.style.background = winner.color;
+    document.getElementById("winnerNumber").textContent =
+        tapMode ? winner.dot.textContent : "";
+
+    countdownDisplay.classList.remove("visible");
+    instruction.textContent = "";
+    hint.textContent = "";
+
+    winner.dot.addEventListener("animationend", () => {
+        winnerScreen.classList.add("reveal");
+    }, { once: true });
+}
+
+winnerScreen.addEventListener("animationend", () => {
+    canReset = true;
+});
+
+function showIdleText() {
+    instruction.textContent = tapMode
+        ? "Each touch adds a player"
+        : "Place at least two fingers on the screen";
+    hint.textContent = tapMode
+        ? `Tap ${chooseButton.textContent} when everyone is in`
+        : "Hold your fingers still until someone is chosen";
+}
+
+function addTapDot(x, y) {
+    const number = tapDots.length + 1;
+    const color = number <= colors.length
+        ? colors[number - 1].fill
+        : `hsl(${(number * 137.5) % 360}, 90%, 58%)`;
+
+    const dot = document.createElement("div");
+    dot.className = "dot";
+    dot.style.background = color;
+    dot.style.setProperty("--glow", color);
+    dot.style.left = x + "px";
+    dot.style.top = y + "px";
+    dot.textContent = number;
+    stage.appendChild(dot);
+
+    tapDots.push({ x, y, color, dot });
+    updateChooseButton();
+}
+
+function changeMode(tap, team) {
+    tapMode = tap;
+    teamMode = team;
+    modeButton.textContent = tap ? "Back to 5 fingers" : "More than 5";
+    modeButton.hidden = team;
+    teamButton.textContent = team ? "Back to 5 fingers" : "Teams";
+    teamButton.hidden = tap && !team;
+    chooseButton.textContent = team ? "Make teams" : "Choose one";
+    chooseButton.hidden = !tap;
+    countButton.hidden = !team;
+    document.getElementById("resetButton").hidden = !tap;
+    cancelCountdown();
+    resetGame();
+}
+
+modeButton.addEventListener("click", () => changeMode(!tapMode, false));
+teamButton.addEventListener("click", () => changeMode(!teamMode, !teamMode));
+
+countButton.addEventListener("click", () => {
+    teamCount = teamCount === 6 ? 2 : teamCount + 1;
+    countButton.textContent = `Teams: ${teamCount}`;
+    updateChooseButton();
+});
+
+document.getElementById("resetButton").addEventListener("click", resetGame);
+
+function makeTeams() {
+    hasPicked = true;
+    controls.hidden = true;
+
+    const players = [...tapDots];
+    for (let i = players.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [players[i], players[j]] = [players[j], players[i]];
+    }
+
+    players.forEach((player, i) => {
+        const color = colors[i % teamCount].fill;
+        player.dot.style.background = color;
+        player.dot.style.setProperty("--glow", color);
+    });
+
+    instruction.textContent = `${teamCount} teams, sorted by color`;
+    hint.textContent = "Tap to play again";
+    setTimeout(() => { canReset = true; }, 800);
+}
+
+chooseButton.addEventListener("click", () => {
+    if (hasPicked || tapDots.length < (teamMode ? teamCount : 2)) return;
+    if (teamMode) return makeTeams();
+    showWinner(tapDots[Math.floor(Math.random() * tapDots.length)]);
+});
+
+function resetGame() {
+    for (const finger of fingers.values()) {
+        finger.dot.remove();
+    }
+
+    fingers.clear();
+    tapDots.forEach(player => player.dot.remove());
+    tapDots = [];
+    hasPicked = false;
+    canReset = false;
+    document.body.classList.remove("playing");
+    controls.hidden = false;
+    chooseButton.disabled = true;
+
+    winnerScreen.classList.remove("reveal");
+    winnerScreen.style.background = "transparent";
+    winnerScreen.style.clipPath = "";
+    winnerScreen.style.opacity = "";
+
+    countdownDisplay.classList.remove("visible");
+    showIdleText();
+}
+
+stage.addEventListener("touchstart", event => {
+    event.preventDefault();
+
+    if (hasPicked) {
+        if (tapMode && canReset) resetGame();
+        return;
+    }
+
+    const rect = stage.getBoundingClientRect();
+
+    if (event.changedTouches.length) document.body.classList.add("playing");
+
+    if (tapMode) {
+        for (const touch of event.changedTouches) {
+            addTapDot(touch.clientX - rect.left, touch.clientY - rect.top);
+        }
+        return;
+    }
+
+    for (const touch of event.changedTouches) {
+        if (fingers.size >= 5) break;
+
+        const used = new Set(Array.from(fingers.values(), f => f.slot));
+        const slot = colors.findIndex((_, i) => !used.has(i));
+        const color = colors[slot];
+
+        const dot = document.createElement("div");
+        dot.className = "dot";
+        dot.style.background = color.fill;
+        dot.style.setProperty("--glow", color.glow);
+        dot.textContent = slot + 1;
+
+        stage.appendChild(dot);
+
+        fingers.set(touch.identifier, {
+            x: touch.clientX - rect.left,
+            y: touch.clientY - rect.top,
+            color: color.fill,
+            dot: dot,
+            slot: slot
+        });
+    }
+
+    updateDisplay();
+    startCountdown();
+}, { passive: false });
+
+stage.addEventListener("touchmove", event => {
+    event.preventDefault();
+
+    if (hasPicked) return;
+
+    const rect = stage.getBoundingClientRect();
+
+    for (const touch of event.changedTouches) {
+        const finger = fingers.get(touch.identifier);
+        if (!finger) continue;
+
+        finger.x = touch.clientX - rect.left;
+        finger.y = touch.clientY - rect.top;
+    }
+
+    updateDisplay();
+}, { passive: false });
+
+function removeTouches(event) {
+    event.preventDefault();
+
+    if (tapMode) return;
+
+    for (const touch of event.changedTouches) {
+        const finger = fingers.get(touch.identifier);
+
+        if (finger) {
+            finger.dot.remove();
+            fingers.delete(touch.identifier);
+        }
+    }
+
+    if (hasPicked) {
+        if (fingers.size === 0) resetGame();
+        return;
+    }
+
+    if (fingers.size < 2) {
+        cancelCountdown();
+    }
+    if (fingers.size === 0) document.body.classList.remove("playing");
+}
+
+stage.addEventListener("touchend", removeTouches, { passive: false });
+stage.addEventListener("touchcancel", removeTouches, { passive: false });
+
+document.addEventListener("contextmenu", event => event.preventDefault());
+</script>
+</body>
+</html>
