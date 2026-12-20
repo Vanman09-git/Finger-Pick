@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -20,16 +19,14 @@
         <input id="nameInput" maxlength="20" placeholder="Add a name" autocomplete="off">
         <button>Add</button>
     </form>
-    <p class="sub">Tap a circle to give a player a Ticket to Ride color.</p>
     <div id="playerList"></div>
 </div>
 <script src="shared.js"></script>
 <script>
 function renderPlayers() {
     $("playerList").innerHTML = db.players.map(p => `<div class="row">
-        <button class="cdot" data-act="color" data-id="${p.id}" style="background:${dotColor(p)}"></button>
         <span class="grow">${esc(p.name)}</span>
-        <button class="x" data-act="del" data-id="${p.id}">✕</button></div>`).join("")
+        <button class="x" data-id="${p.id}">✕</button></div>`).join("")
         || '<p class="sub">No players yet.</p>';
 }
 
@@ -37,7 +34,7 @@ $("addForm").addEventListener("submit", e => {
     e.preventDefault();
     const name = $("nameInput").value.trim();
     if (!name) return;
-    db.players.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, color: "" });
+    db.players.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name });
     $("nameInput").value = "";
     save();
     renderPlayers();
@@ -46,18 +43,7 @@ $("addForm").addEventListener("submit", e => {
 $("playerList").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
-    const i = db.players.findIndex(p => p.id === b.dataset.id);
-    if (i < 0) return;
-    if (b.dataset.act === "del") {
-        delete db.scores[b.dataset.id];
-        db.players.splice(i, 1);
-    } else {
-        const keys = ["", ...Object.keys(TTR_COLORS)];
-        const taken = new Set(db.players.map(p => p.color));
-        let k = keys.indexOf(db.players[i].color || "");
-        do { k = (k + 1) % keys.length; } while (keys[k] && taken.has(keys[k]));
-        db.players[i].color = keys[k];
-    }
+    db.players = db.players.filter(p => p.id !== b.dataset.id);
     save();
     renderPlayers();
 });

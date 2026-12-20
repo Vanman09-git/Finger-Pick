@@ -1,0 +1,12 @@
+
+/* Ticket to Ride theme. Override any variable from shared.css here. */
+:root {
+    /* --bg: #101018; */
+    /* --card: #1c1c2a; */
+    /* --accent: #12B83A; */
+}
+
+.swatches { display: flex; gap: 8px; }
+.view button.sw { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; border-width: 3px; font-size: 14px; }
+.view button.sw.on { border-color: var(--text); }
+.view button.sw:disabled { opacity: .25; }
