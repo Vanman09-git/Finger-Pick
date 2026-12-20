@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#101018">
-<title>Players</title>
+<title>Ticket to Ride</title>
 <link rel="stylesheet" href="shared.css">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
@@ -14,54 +14,76 @@
 <body>
 <div class="view">
     <a class="back" href="index.html">‹ Menu</a>
-    <h2>Players</h2>
-    <form id="addForm">
-        <input id="nameInput" maxlength="20" placeholder="Add a name" autocomplete="off">
-        <button>Add</button>
-    </form>
-    <p class="sub">Tap a circle to give a player a Ticket to Ride color.</p>
-    <div id="playerList"></div>
+    <h2>Ticket to Ride</h2>
+    <div id="ttrBody"></div>
 </div>
 <script src="shared.js"></script>
 <script>
-function renderPlayers() {
-    $("playerList").innerHTML = db.players.map(p => `<div class="row">
-        <button class="cdot" data-act="color" data-id="${p.id}" style="background:${dotColor(p)}"></button>
-        <span class="grow">${esc(p.name)}</span>
-        <button class="x" data-act="del" data-id="${p.id}">✕</button></div>`).join("")
-        || '<p class="sub">No players yet.</p>';
+const ROUTE_PTS = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15, 7: 18, 8: 21 };
+db.scores = db.scores || {};
+let selected = null;
+
+const sc = id => db.scores[id] || (db.scores[id] = { r: {}, done: 0, fail: 0, st: 0, long: false });
+const total = s => Object.entries(s.r).reduce((t, [l, n]) => t + ROUTE_PTS[l] * n, 0)
+    + s.done - s.fail + s.st * 4 + (s.long ? 10 : 0);
+
+function renderTtr() {
+    const ps = db.players;
+    if (ps.length < 2) {
+        $("ttrBody").innerHTML = '<p class="sub">Add at least two players first.</p><a class="back wide" href="players.html">Add players</a>';
+        return;
+    }
+    if (!ps.some(p => p.id === selected)) selected = ps[0].id;
+    const p = ps.find(q => q.id === selected), s = sc(p.id);
+    const chips = ps.map(q => `<button class="chip${q.id === selected ? " on" : ""}" data-act="pick" data-id="${q.id}" style="--c:${dotColor(q)}">${esc(q.name)}</button>`).join("");
+    const step = (label, key, val) => `<div class="row"><span class="grow">${label}</span><button data-act="dec" data-k="${key}">−</button><b class="num">${val}</b><button data-act="inc" data-k="${key}">+</button></div>`;
+    const routes = Object.keys(ROUTE_PTS).map(l => step(`Length ${l} <i>· ${ROUTE_PTS[l]} pts</i>`, "r" + l, s.r[l] || 0)).join("");
+    const num = (id, v) => `<input id="${id}" type="number" inputmode="numeric" min="0" placeholder="0" value="${v || ""}">`;
+    $("ttrBody").innerHTML = `<div class="chips">${chips}</div>
+        <div class="card"><div class="total">${esc(p.name)}: <b id="cardTotal">${total(s)}</b></div>
+        ${routes}
+        <div class="row"><span class="grow">Tickets completed <i>· pts</i></span>${num("inDone", s.done)}</div>
+        <div class="row"><span class="grow">Tickets failed <i>· pts</i></span>${num("inFail", s.fail)}</div>
+        ${step("Unused stations <i>· 4 pts each</i>", "st", s.st)}
+        <div class="row"><span class="grow">Longest route <i>· 10 pts</i></span><button data-act="long" class="${s.long ? "on" : ""}">${s.long ? "Yes" : "No"}</button></div></div>
+        <div id="board"></div>
+        <button class="wide" data-act="reset">Reset all scores</button>`;
+    renderBoard();
 }
 
-$("addForm").addEventListener("submit", e => {
-    e.preventDefault();
-    const name = $("nameInput").value.trim();
-    if (!name) return;
-    db.players.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, color: "" });
-    $("nameInput").value = "";
-    save();
-    renderPlayers();
-});
+function renderBoard() {
+    const rows = db.players.map(p => ({ p, t: total(sc(p.id)) })).sort((a, b) => b.t - a.t);
+    $("board").innerHTML = "<h3>Scores</h3>" + rows.map((r, i) => `<div class="row"><span>${i + 1}.</span><span class="dot2" style="background:${dotColor(r.p)}"></span><span class="grow">${esc(r.p.name)}</span><b>${r.t}</b></div>`).join("");
+}
 
-$("playerList").addEventListener("click", e => {
+$("ttrBody").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
-    const i = db.players.findIndex(p => p.id === b.dataset.id);
-    if (i < 0) return;
-    if (b.dataset.act === "del") {
-        delete db.scores[b.dataset.id];
-        db.players.splice(i, 1);
-    } else {
-        const keys = ["", ...Object.keys(TTR_COLORS)];
-        const taken = new Set(db.players.map(p => p.color));
-        let k = keys.indexOf(db.players[i].color || "");
-        do { k = (k + 1) % keys.length; } while (keys[k] && taken.has(keys[k]));
-        db.players[i].color = keys[k];
-    }
+    const a = b.dataset.act, s = sc(selected);
+    if (a === "pick") selected = b.dataset.id;
+    else if (a === "inc" || a === "dec") {
+        const d = a === "inc" ? 1 : -1, k = b.dataset.k;
+        if (k === "st") s.st = Math.min(3, Math.max(0, s.st + d));
+        else s.r[k.slice(1)] = Math.max(0, (s.r[k.slice(1)] || 0) + d);
+    } else if (a === "long") s.long = !s.long;
+    else if (a === "reset") {
+        if (!confirm("Reset all Ticket to Ride scores?")) return;
+        db.scores = {};
+    } else return;
     save();
-    renderPlayers();
+    renderTtr();
 });
 
-renderPlayers();
+$("ttrBody").addEventListener("input", e => {
+    if (e.target.id !== "inDone" && e.target.id !== "inFail") return;
+    const s = sc(selected);
+    s[e.target.id === "inDone" ? "done" : "fail"] = Math.max(0, parseInt(e.target.value) || 0);
+    save();
+    $("cardTotal").textContent = total(s);
+    renderBoard();
+});
+
+renderTtr();
 </script>
 </body>
 </html>
