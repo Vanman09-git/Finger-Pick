@@ -1,12 +1,52 @@
-
 /* Ticket to Ride theme. Override any variable from shared.css here. */
 :root {
-    /* --bg: #101018; */
-    /* --card: #1c1c2a; */
-    /* --accent: #12B83A; */
+    --bg: #fff;
+    --text: #111;
+    --muted: #6b6b73;
+    --btn: #e4e4e8;
+    --btn-border: #c4c4cc;
+    --card: #f2f2f7;
+    --field-border: #c4c4cc;
+    --accent: #2f6fed;
+    --head: #5b6b8c;
 }
-
-.swatches { display: flex; gap: 8px; }
-.view button.sw { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; border-width: 3px; font-size: 14px; }
-.view button.sw.on { border-color: var(--text); }
-.view button.sw:disabled { opacity: .25; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+#top { flex: none; display: flex; align-items: center; justify-content: space-between; background: var(--head); color: #fff;
+    padding: calc(env(safe-area-inset-top) + 10px) 14px 12px; font-size: 18px; }
+#top .hb { background: none; border: none; color: inherit; font-size: 28px; padding: 0 8px; min-width: 44px; text-decoration: none; font-weight: 600; }
+#top a.hb { font-size: 16px; }
+#main { flex: 1; overflow-y: auto; touch-action: pan-y; padding: 14px 16px; display: flex; flex-direction: column; }
+#main > * { flex: none; }
+#main button, #sub button { font: 700 17px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); background: var(--btn);
+    border: 1px solid var(--btn-border); border-radius: 8px; padding: 10px 14px; touch-action: manipulation; }
+#main i { color: var(--muted); font-style: normal; font-size: 14px; font-weight: 400; }
+#sub { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--btn-border); font-size: 20px; }
+#sub .tot { font-size: 13px; color: var(--muted); }
+#tabs { flex: none; display: flex; border-top: 1px solid var(--btn-border); padding-bottom: env(safe-area-inset-bottom); }
+#tabs button { flex: 1; background: none; border: none; color: var(--muted); font: 600 11px -apple-system, sans-serif; padding: 8px 0; }
+#tabs button span { display: block; font-size: 22px; }
+#tabs button.on { color: var(--accent); }
+.empty { padding: 60px 24px; }
+a.wide, #main button.wide { display: block; width: 100%; margin: 16px 0; text-align: center; }
+.srow { display: flex; width: 100%; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 18px; text-align: left; }
+#main button.srow.on { border-color: var(--text); }
+.swatches { display: flex; gap: 8px; margin-top: 8px; }
+#main button.sw { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; border-width: 3px; font-size: 14px; }
+#main button.sw.on { border-color: var(--text); }
+#main button.sw:disabled { opacity: .25; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.rc { display: flex; align-items: center; gap: 8px; }
+#main .rc .len { flex: 1; font-size: 20px; padding: 16px 6px; }
+#main .rc .mn { font-size: 20px; padding: 16px 12px; min-width: 0; }
+.cnt { min-width: 32px; font-size: 18px; }
+.info { text-align: right; color: var(--muted); margin: 14px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; margin-bottom: 14px; }
+#main button.tk { color: #fff; border: none; font-size: 18px; padding: 6px 10px; }
+.tk.pos { background: #7cb342 !important; }
+.tk.neg { background: #e0476c !important; }
+.cur { padding: 6px 10px; font-size: 18px; font-weight: 700; color: var(--muted); }
+.pad { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#main .pad button { font-size: 22px; padding: 16px 0; }
+.k0 { grid-column: 1 / 3; }
+.kb { grid-column: 4; grid-row: 1; }
+#main .pad button.ka { grid-column: 4; grid-row: 2 / 5; background: var(--accent); color: #fff; }

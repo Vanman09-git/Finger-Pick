@@ -14,15 +14,16 @@
 <link rel="icon" type="image/png" href="icon.png">
 </head>
 <body>
-<div class="view">
-    <a class="back" href="index.html">‹ Menu</a>
-    <h2>Ticket to Ride</h2>
-    <div id="ttrBody"></div>
+<div id="app">
+    <header id="top"></header>
+    <main id="main"></main>
+    <div id="sub"></div>
+    <nav id="tabs"></nav>
 </div>
 <script src="shared.js"></script>
 <script>
-const ROUTE_PTS = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15, 7: 18, 8: 21 };
 const TTR_COLORS = { red: "#E6192E", blue: "#1565FF", green: "#12B83A", yellow: "#FFE500", black: "#2B2B33" };
+const ROUTE_PTS = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15, 7: 18, 8: 21 };
 db.scores = db.scores || {};
 db.ttrColors = db.ttrColors || {};
 for (const p of db.players) {
@@ -32,78 +33,103 @@ for (const id of Object.keys(db.scores).concat(Object.keys(db.ttrColors))) {
     if (!db.players.some(p => p.id === id)) { delete db.scores[id]; delete db.ttrColors[id]; }
 }
 save();
-const colorOf = p => TTR_COLORS[db.ttrColors[p.id]] || "transparent";
-let selected = null;
 
-const sc = id => db.scores[id] || (db.scores[id] = { r: {}, done: 0, fail: 0, st: 0, long: false });
-const total = s => Object.entries(s.r).reduce((t, [l, n]) => t + ROUTE_PTS[l] * n, 0)
-    + s.done - s.fail + s.st * 4 + (s.long ? 10 : 0);
+let selected = null, tab = "score", entry = "", neg = false;
+const colorOf = p => TTR_COLORS[db.ttrColors[p.id]] || "";
+const textOn = h => { const n = parseInt(h.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#111" : "#fff"; };
+const sum = a => a.reduce((t, n) => t + n, 0);
+const sc = id => {
+    const s = db.scores[id] || (db.scores[id] = { r: {}, st: 0, long: false });
+    if (!s.tickets) {
+        s.tickets = [];
+        if (s.done) s.tickets.push(s.done);
+        if (s.fail) s.tickets.push(-s.fail);
+    }
+    return s;
+};
+const routePts = s => Object.entries(s.r).reduce((t, [l, n]) => t + ROUTE_PTS[l] * n, 0);
+const bonusPts = s => s.st * 4 + (s.long ? 10 : 0);
+const total = s => routePts(s) + sum(s.tickets) + bonusPts(s);
+const TABS = [["score", "Score", "🏆"], ["routes", "Routes", "🚆"], ["tickets", "Tickets", "🎫"], ["bonus", "Bonuses", "⭐"]];
 
-function renderTtr() {
+function render() {
     const ps = db.players;
     if (ps.length < 2) {
-        $("ttrBody").innerHTML = '<p class="sub">Add at least two players first.</p><a class="back wide" href="players.html">Add players</a>';
+        $("app").innerHTML = '<div class="empty"><p>Add at least two players first.</p><a class="back wide" href="players.html">Add players</a><a class="back" href="index.html">‹ Menu</a></div>';
         return;
     }
     if (!ps.some(p => p.id === selected)) selected = ps[0].id;
-    const p = ps.find(q => q.id === selected), s = sc(p.id);
-    const chips = ps.map(q => `<button class="chip${q.id === selected ? " on" : ""}" data-act="pick" data-id="${q.id}" style="--c:${colorOf(q)}">${esc(q.name)}</button>`).join("");
-    const step = (label, key, val) => `<div class="row"><span class="grow">${label}</span><button data-act="dec" data-k="${key}">−</button><b class="num">${val}</b><button data-act="inc" data-k="${key}">+</button></div>`;
-    const taken = new Set(ps.filter(q => q.id !== p.id).map(q => db.ttrColors[q.id]));
-    const swatches = Object.entries(TTR_COLORS).map(([k, c]) => `<button class="sw${db.ttrColors[p.id] === k ? " on" : ""}" data-act="color" data-c="${k}" style="background:${c}"${taken.has(k) ? " disabled" : ""}></button>`).join("")
-        + '<button class="sw" data-act="color" data-c="">✕</button>';
-    const colorRow = `<div class="row"><span class="grow">Color</span><span class="swatches">${swatches}</span></div>`;
-    const routes = Object.keys(ROUTE_PTS).map(l => step(`Length ${l} <i>· ${ROUTE_PTS[l]} pts</i>`, "r" + l, s.r[l] || 0)).join("");
-    const num = (id, v) => `<input id="${id}" type="number" inputmode="numeric" min="0" placeholder="0" value="${v || ""}">`;
-    $("ttrBody").innerHTML = `<div class="chips">${chips}</div>
-        <div class="card"><div class="total">${esc(p.name)}: <b id="cardTotal">${total(s)}</b></div>
-        ${colorRow}
-        ${routes}
-        <div class="row"><span class="grow">Tickets completed <i>· pts</i></span>${num("inDone", s.done)}</div>
-        <div class="row"><span class="grow">Tickets failed <i>· pts</i></span>${num("inFail", s.fail)}</div>
-        ${step("Unused stations <i>· 4 pts each</i>", "st", s.st)}
-        <div class="row"><span class="grow">Longest route <i>· 10 pts</i></span><button data-act="long" class="${s.long ? "on" : ""}">${s.long ? "Yes" : "No"}</button></div></div>
-        <div id="board"></div>
-        <button class="wide" data-act="reset">Reset all scores</button>`;
-    renderBoard();
+    const p = ps.find(q => q.id === selected), s = sc(p.id), c = colorOf(p);
+    const onScore = tab === "score";
+
+    $("top").style.cssText = !onScore && c ? `background:${c};color:${textOn(c)}` : "";
+    $("top").innerHTML = onScore
+        ? '<a class="hb" href="index.html">‹ Menu</a><b>Scores</b><a class="hb" href="players.html">Players</a>'
+        : `<button class="hb" data-act="prev">‹</button><b>${esc(p.name)}</b><button class="hb" data-act="next">›</button>`;
+
+    let main = "", sub = "", left = "", right = "";
+    if (tab === "score") {
+        const rows = ps.map(q => ({ q, t: total(sc(q.id)) })).sort((a, b) => b.t - a.t);
+        const taken = new Set(ps.filter(q => q.id !== p.id).map(q => db.ttrColors[q.id]));
+        const sw = Object.entries(TTR_COLORS).map(([k, col]) => `<button class="sw${db.ttrColors[p.id] === k ? " on" : ""}" data-act="color" data-c="${k}" style="background:${col}"${taken.has(k) ? " disabled" : ""}></button>`).join("")
+            + '<button class="sw" data-act="color" data-c="">✕</button>';
+        main = rows.map((r, i) => `<button class="srow${r.q.id === selected ? " on" : ""}" data-act="pick" data-id="${r.q.id}"><span>${i + 1}.</span><span class="dot2" style="background:${colorOf(r.q) || "transparent"}"></span><span class="grow">${esc(r.q.name)}</span><b>${r.t}</b></button>`).join("")
+            + `<div class="card"><div>Color for ${esc(p.name)}</div><div class="swatches">${sw}</div></div><button class="wide" data-act="reset">Reset all scores</button>`;
+    } else if (tab === "routes") {
+        const n = Object.values(s.r).reduce((t, x) => t + x, 0);
+        const cars = Object.entries(s.r).reduce((t, [l, x]) => t + l * x, 0);
+        main = '<div class="grid">' + Object.keys(ROUTE_PTS).map(l => `<div class="rc"><button class="len" data-act="inc" data-k="${l}">${l}x 🚆</button><span class="cnt">× ${s.r[l] || 0}</span><button class="mn" data-act="dec" data-k="${l}">−</button></div>`).join("")
+            + `</div><p class="info">routes: ${n} (cars: ${cars})</p>`;
+        sub = routePts(s); right = '<button data-act="clear">🗑</button>';
+    } else if (tab === "tickets") {
+        const chips = s.tickets.map((n, i) => `<button class="tk ${n < 0 ? "neg" : "pos"}" data-act="rmt" data-i="${i}">${n < 0 ? "−" : "+"}${Math.abs(n)}</button>`).join("")
+            + `<span class="cur">${neg ? "−" : "+"}${entry || 0}</span>`;
+        const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<button data-act="key" data-k="${k}">${k}</button>`).join("");
+        main = `<div class="chips">${chips}</div><div class="pad"><button class="kb" data-act="back">⌫</button><button class="ka" data-act="add">✓</button>${keys}<button class="k0" data-act="key" data-k="0">0</button><button data-act="sign">+/-</button></div>`;
+        sub = sum(s.tickets); left = '<button data-act="undo">↻</button>';
+    } else {
+        main = `<div class="row"><span class="grow">Longest route <i>· 10 pts</i></span><button class="${s.long ? "on" : ""}" data-act="long">${s.long ? "Yes" : "No"}</button></div>
+            <div class="row"><span class="grow">Unused stations <i>· 4 pts each</i></span><button data-act="stdec">−</button><b class="num">${s.st}</b><button data-act="stinc">+</button></div>`;
+        sub = bonusPts(s); right = '<button data-act="clear">🗑</button>';
+    }
+    $("main").innerHTML = main;
+    $("sub").hidden = onScore;
+    $("sub").innerHTML = `${left}<span>Subtotal: <b>${sub}</b> <span class="tot">(total ${total(s)})</span></span>${right || "<span></span>"}`;
+    $("tabs").innerHTML = TABS.map(([t, label, icon]) => `<button class="${tab === t ? "on" : ""}" data-act="tab" data-t="${t}"><span>${icon}</span>${label}</button>`).join("");
 }
 
-function renderBoard() {
-    const rows = db.players.map(p => ({ p, t: total(sc(p.id)) })).sort((a, b) => b.t - a.t);
-    $("board").innerHTML = "<h3>Scores</h3>" + rows.map((r, i) => `<div class="row"><span>${i + 1}.</span><span class="dot2" style="background:${colorOf(r.p)}"></span><span class="grow">${esc(r.p.name)}</span><b>${r.t}</b></div>`).join("");
-}
-
-$("ttrBody").addEventListener("click", e => {
+$("app").addEventListener("click", e => {
     const b = e.target.closest("button");
-    if (!b) return;
-    const a = b.dataset.act, s = sc(selected);
-    if (a === "pick") selected = b.dataset.id;
-    else if (a === "inc" || a === "dec") {
-        const d = a === "inc" ? 1 : -1, k = b.dataset.k;
-        if (k === "st") s.st = Math.min(3, Math.max(0, s.st + d));
-        else s.r[k.slice(1)] = Math.max(0, (s.r[k.slice(1)] || 0) + d);
-    } else if (a === "color") {
-        if (b.dataset.c) db.ttrColors[selected] = b.dataset.c;
-        else delete db.ttrColors[selected];
-    } else if (a === "long") s.long = !s.long;
-    else if (a === "reset") {
+    if (!b || b.disabled) return;
+    const a = b.dataset.act, ps = db.players, s = sc(selected);
+    const i = ps.findIndex(p => p.id === selected);
+    if (a === "tab") { tab = b.dataset.t; entry = ""; neg = false; }
+    else if (a === "prev" || a === "next") { selected = ps[(i + (a === "next" ? 1 : ps.length - 1)) % ps.length].id; entry = ""; neg = false; }
+    else if (a === "pick") selected = b.dataset.id;
+    else if (a === "inc") s.r[b.dataset.k] = (s.r[b.dataset.k] || 0) + 1;
+    else if (a === "dec") s.r[b.dataset.k] = Math.max(0, (s.r[b.dataset.k] || 0) - 1);
+    else if (a === "long") s.long = !s.long;
+    else if (a === "stinc") s.st = Math.min(3, s.st + 1);
+    else if (a === "stdec") s.st = Math.max(0, s.st - 1);
+    else if (a === "color") { if (b.dataset.c) db.ttrColors[selected] = b.dataset.c; else delete db.ttrColors[selected]; }
+    else if (a === "key") entry = (entry + b.dataset.k).replace(/^0+/, "").slice(0, 3);
+    else if (a === "back") entry = entry.slice(0, -1);
+    else if (a === "sign") neg = !neg;
+    else if (a === "add") { const n = parseInt(entry) || 0; if (n) s.tickets.push(neg ? -n : n); entry = ""; neg = false; }
+    else if (a === "rmt") s.tickets.splice(+b.dataset.i, 1);
+    else if (a === "undo") s.tickets.pop();
+    else if (a === "clear") {
+        if (!confirm("Clear this player's " + (tab === "routes" ? "routes?" : "bonuses?"))) return;
+        if (tab === "routes") s.r = {}; else { s.st = 0; s.long = false; }
+    } else if (a === "reset") {
         if (!confirm("Reset all Ticket to Ride scores?")) return;
         db.scores = {};
     } else return;
     save();
-    renderTtr();
+    render();
 });
 
-$("ttrBody").addEventListener("input", e => {
-    if (e.target.id !== "inDone" && e.target.id !== "inFail") return;
-    const s = sc(selected);
-    s[e.target.id === "inDone" ? "done" : "fail"] = Math.max(0, parseInt(e.target.value) || 0);
-    save();
-    $("cardTotal").textContent = total(s);
-    renderBoard();
-});
-
-renderTtr();
+render();
 </script>
 </body>
 </html>
