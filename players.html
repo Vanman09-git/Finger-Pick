@@ -1,0 +1,68 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101018">
+<title>Players</title>
+<link rel="stylesheet" href="shared.css">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+</head>
+<body>
+<div class="view">
+    <a class="back" href="index.html">‹ Menu</a>
+    <h2>Players</h2>
+    <form id="addForm">
+        <input id="nameInput" maxlength="20" placeholder="Add a name" autocomplete="off">
+        <button>Add</button>
+    </form>
+    <p class="sub">Tap a circle to give a player a Ticket to Ride color.</p>
+    <div id="playerList"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+function renderPlayers() {
+    $("playerList").innerHTML = db.players.map(p => `<div class="row">
+        <button class="cdot" data-act="color" data-id="${p.id}" style="background:${dotColor(p)}"></button>
+        <span class="grow">${esc(p.name)}</span>
+        <button class="x" data-act="del" data-id="${p.id}">✕</button></div>`).join("")
+        || '<p class="sub">No players yet.</p>';
+}
+
+$("addForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = $("nameInput").value.trim();
+    if (!name) return;
+    db.players.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, color: "" });
+    $("nameInput").value = "";
+    save();
+    renderPlayers();
+});
+
+$("playerList").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const i = db.players.findIndex(p => p.id === b.dataset.id);
+    if (i < 0) return;
+    if (b.dataset.act === "del") {
+        delete db.scores[b.dataset.id];
+        db.players.splice(i, 1);
+    } else {
+        const keys = ["", ...Object.keys(TTR_COLORS)];
+        const taken = new Set(db.players.map(p => p.color));
+        let k = keys.indexOf(db.players[i].color || "");
+        do { k = (k + 1) % keys.length; } while (keys[k] && taken.has(keys[k]));
+        db.players[i].color = keys[k];
+    }
+    save();
+    renderPlayers();
+});
+
+renderPlayers();
+</script>
+</body>
+</html>
