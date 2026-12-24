@@ -1,0 +1,49 @@
+/* Tally theme: pencil and paper. Override any variable from shared.css here. */
+:root {
+    --bg: #f7f2e4;
+    --text: #34322c;
+    --muted: #8a8576;
+    --btn: #efe8d2;
+    --btn-border: #a8a18c;
+    --card: #efe8d2;
+    --field-border: #a8a18c;
+    --accent: #4a5f8f;
+    --ink: #3b3a36;
+}
+html, body { font-family: "Bradley Hand", "Segoe Print", "Noteworthy", "Chalkboard SE", "Comic Sans MS", cursive; }
+button, input, a { font-family: inherit; }
+input { user-select: text; -webkit-user-select: text; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; background-color: var(--bg);
+    background-image: linear-gradient(90deg, transparent 46px, #e3a6a0 46px, #e3a6a0 48px, transparent 48px),
+        repeating-linear-gradient(transparent 0 31px, #bcd0e4 31px 32px); }
+#bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; border-bottom: 2px solid var(--ink); background: var(--bg); font-size: 22px; }
+#bar button, #bar a, #main button { font-size: 18px; color: var(--text); background: var(--btn); border: 2px solid var(--btn-border);
+    border-radius: 10px; padding: 8px 12px; text-decoration: none; touch-action: manipulation; }
+.seg { display: flex; }
+.seg button { border-radius: 0 !important; }
+.seg button:first-child { border-radius: 10px 0 0 10px !important; }
+.seg button:last-child { border-radius: 0 10px 10px 0 !important; }
+#bar button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+#main { flex: 1; overflow: auto; touch-action: pan-x pan-y; padding: 12px 14px 28px 56px; }
+.note { color: var(--muted); font-size: 16px; }
+#main button.prow { display: flex; width: 100%; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 22px; text-align: left; }
+.badge { min-width: 32px; text-align: center; font-size: 22px; }
+#main button.wide { display: block; width: 100%; margin: 16px 0; font-size: 22px; }
+#main button.wide:disabled { opacity: .4; }
+.cols { display: flex; min-height: 100%; }
+.col { flex: 1 0 100px; display: flex; flex-direction: column; border-left: 2px solid var(--ink); padding: 0 6px; }
+.col:first-child { border-left: none; }
+.nm { font-size: 24px; text-align: center; border-bottom: 2px solid var(--ink); word-break: break-word; }
+.sb { font-size: 13px; color: var(--muted); min-height: 18px; text-align: center; }
+#main button.tap { flex: 1; min-height: 50vh; border: none; background: none; display: flex; flex-wrap: wrap; align-content: flex-start;
+    gap: 4px; padding: 8px 0; color: var(--ink); }
+.cnt { display: flex; justify-content: space-between; align-items: center; font-size: 26px; border-top: 2px solid var(--ink); padding-top: 4px; }
+table { border-collapse: collapse; width: 100%; min-width: 280px; }
+th { font-weight: 400; font-size: 22px; border-bottom: 2px solid var(--ink); padding: 4px; }
+td { border-left: 2px solid var(--ink); padding: 0; }
+td.rn, th.rn { border-left: none; width: 28px; color: var(--muted); text-align: right; padding-right: 6px; }
+td input { width: 100%; min-width: 64px; border: none; background: transparent; text-align: center; font-size: 24px; color: var(--ink); padding: 6px 2px; border-radius: 0; }
+tfoot td { border-top: 3px double var(--ink); font-size: 26px; text-align: center; padding: 6px 2px; }
+tfoot td.rn { border-top: none; }
+.tools { display: flex; gap: 10px; margin-top: 14px; }

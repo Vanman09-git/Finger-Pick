@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101018">
+<title>Tally</title>
+<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="tally.css">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+</head>
+<body>
+<div id="app">
+    <header id="bar"></header>
+    <main id="main"></main>
+</div>
+<script src="shared.js"></script>
+<script>
+db.tally = db.tally || { view: "setup", mode: "tally", teams: 0, assign: {}, tallies: {}, rounds: [{}] };
+const T = db.tally;
+let lastInput = null;
+
+const asg = p => T.assign[p.id] === undefined ? (T.teams ? 0 : 1) : T.assign[p.id];
+const num = v => { const x = parseFloat(v); return isNaN(x) ? 0 : x; };
+const sumOf = k => String(Math.round(T.rounds.reduce((t, r) => t + num(r[k]), 0) * 100) / 100);
+
+function columns() {
+    if (!T.teams) return db.players.filter(p => asg(p) === 1).map(p => ({ key: p.id, name: p.name, sub: "" }));
+    return Array.from({ length: T.teams }, (_, i) => {
+        const m = db.players.filter(p => asg(p) === i + 1).map(p => p.name);
+        return { key: "t" + (i + 1), name: "Team " + (i + 1), sub: m.join(", "), n: m.length };
+    }).filter(c => c.n);
+}
+
+function marks(r, full) {
+    let s = "";
+    for (let i = 0; i < r; i++) {
+        const x = 7 + i * 9, j = (i * 5) % 3 - 1;
+        s += `<line x1="${x + j}" y1="5" x2="${x - j}" y2="38"/>`;
+    }
+    if (full) s += '<line x1="2" y1="32" x2="40" y2="10"/>';
+    return `<svg viewBox="0 0 44 44" width="44" height="44" stroke="currentColor" stroke-width="3" stroke-linecap="round">${s}</svg>`;
+}
+const tallySvg = n => marks(4, true).repeat(Math.floor(n / 5)) + (n % 5 ? marks(n % 5, false) : "");
+
+function render() {
+    if (!db.players.length) {
+        $("app").innerHTML = '<div style="padding:60px 24px 0 60px"><p>Add some players first.</p><a class="back" href="players.html">Players</a> <a class="back" href="index.html">‹ Menu</a></div>';
+        return;
+    }
+    const cols = columns();
+    let bar, main = "";
+    if (T.view === "setup") {
+        bar = '<a class="back" href="index.html">‹ Menu</a><b>Setup</b><span></span>';
+        main = `<div class="row"><span class="grow">Teams</span><button data-act="tdec">−</button><b class="num">${T.teams || "Off"}</b><button data-act="tinc">+</button></div>
+            <p class="note">${T.teams ? "Tap a name to move it to the next team." : "Tap a name to sit out or join in."}</p>`
+            + db.players.map(p => { const v = asg(p); return `<button class="prow" data-act="cyc" data-id="${p.id}"><span class="grow">${esc(p.name)}</span><b class="badge">${T.teams ? (v || "—") : (v ? "✓" : "—")}</b></button>`; }).join("")
+            + `<button class="wide" data-act="start"${cols.length ? "" : " disabled"}>Start</button><button class="wide" data-act="clear">Clear scores</button>`;
+    } else {
+        const seg = ["tally", "score"].map(m => `<button class="${T.mode === m ? "on" : ""}" data-act="mode" data-m="${m}">${m === "tally" ? "Tally" : "Score"}</button>`).join("");
+        bar = `<a class="back" href="index.html">‹ Menu</a><span class="seg">${seg}</span>${T.mode === "score" ? '<button data-act="sign">±</button>' : ""}<button data-act="setup">Setup</button>`;
+        if (!cols.length) main = '<p>Nobody is playing yet.</p>';
+        else if (T.mode === "tally") {
+            main = '<div class="cols">' + cols.map(c => { const n = T.tallies[c.key] || 0;
+                return `<div class="col"><div class="nm">${esc(c.name)}</div><div class="sb">${esc(c.sub)}</div>
+                    <button class="tap" data-act="mark" data-k="${c.key}">${tallySvg(n)}</button>
+                    <div class="cnt"><button data-act="unmark" data-k="${c.key}">−</button><b>${n}</b></div></div>`; }).join("") + "</div>";
+        } else {
+            main = `<table><thead><tr><th class="rn"></th>${cols.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>`
+                + T.rounds.map((r, i) => `<tr><td class="rn">${i + 1}</td>${cols.map(c => `<td><input inputmode="decimal" autocomplete="off" data-r="${i}" data-k="${c.key}" value="${esc(String(r[c.key] || ""))}"></td>`).join("")}</tr>`).join("")
+                + `</tbody><tfoot><tr><td class="rn"></td>${cols.map(c => `<td id="sum-${c.key}">${sumOf(c.key)}</td>`).join("")}</tr></tfoot></table>
+                <div class="tools"><button data-act="addr">+ Round</button><button data-act="delr">− Round</button></div>`;
+        }
+    }
+    $("bar").innerHTML = bar;
+    $("main").innerHTML = main;
+}
+
+function updateSums() {
+    for (const c of columns()) { const s = $("sum-" + c.key); if (s) s.textContent = sumOf(c.key); }
+}
+
+$("app").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const a = b.dataset.act, k = b.dataset.k;
+    if (a === "tdec" || a === "tinc") {
+        const n = Math.max(0, Math.min(Math.min(6, db.players.length), T.teams + (a === "tinc" ? 1 : -1)));
+        if (!n !== !T.teams) T.assign = {};
+        else for (const id in T.assign) if (T.assign[id] > n) T.assign[id] = 0;
+        T.teams = n;
+    }
+    else if (a === "cyc") {
+        const p = db.players.find(q => q.id === b.dataset.id), cur = asg(p);
+        T.assign[p.id] = T.teams ? (cur + 1) % (T.teams + 1) : (cur ? 0 : 1);
+    }
+    else if (a === "start") T.view = "sheet";
+    else if (a === "setup") T.view = "setup";
+    else if (a === "mode") T.mode = b.dataset.m;
+    else if (a === "mark") T.tallies[k] = (T.tallies[k] || 0) + 1;
+    else if (a === "unmark") T.tallies[k] = Math.max(0, (T.tallies[k] || 0) - 1);
+    else if (a === "addr") T.rounds.push({});
+    else if (a === "delr") {
+        if (T.rounds.length < 2) return;
+        if (Object.values(T.rounds[T.rounds.length - 1]).some(v => v) && !confirm("Delete the last round?")) return;
+        T.rounds.pop();
+    }
+    else if (a === "sign") {
+        if (!lastInput) return;
+        const v = lastInput.value.trim();
+        lastInput.value = v.startsWith("-") ? v.slice(1) : "-" + v;
+        T.rounds[+lastInput.dataset.r][lastInput.dataset.k] = lastInput.value;
+        save();
+        updateSums();
+        return;
+    }
+    else if (a === "clear") {
+        if (!confirm("Clear all tallies and scores?")) return;
+        T.tallies = {};
+        T.rounds = [{}];
+    } else return;
+    save();
+    render();
+    if (a === "addr") $("main").scrollTop = $("main").scrollHeight;
+});
+
+$("app").addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.r === undefined) return;
+    const clean = t.value.replace(/[^0-9.\-]/g, "");
+    if (clean !== t.value) t.value = clean;
+    T.rounds[+t.dataset.r][t.dataset.k] = clean;
+    save();
+    updateSums();
+});
+
+$("app").addEventListener("focusin", e => {
+    if (e.target.dataset && e.target.dataset.r !== undefined) lastInput = e.target;
+});
+
+// Keep the keyboard open when tapping the +/- button.
+for (const ev of ["pointerdown", "mousedown", "touchstart"]) {
+    $("app").addEventListener(ev, e => {
+        if (e.target.closest && e.target.closest('[data-act="sign"]')) e.preventDefault();
+    }, { passive: false });
+}
+
+render();
+</script>
+</body>
+</html>
