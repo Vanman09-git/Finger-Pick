@@ -1,3 +1,4 @@
+
 /* Ticket to Ride theme. Override any variable from shared.css here. */
 :root {
     --bg: #fff;
@@ -51,3 +52,5 @@ a.wide, #main button.wide { display: block; width: 100%; margin: 16px 0; text-al
 .kb { grid-column: 4; grid-row: 1; }
 #main .pad button.ka { grid-column: 4; grid-row: 2 / 5; background: var(--accent); color: #fff; }
 #sub[hidden] { display: none; }
+#main button.srow.idle { opacity: .6; }
+.note { color: var(--muted); font-size: 14px; margin: 14px 0 6px; }

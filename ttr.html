@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="ttr.css">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Game Night">
 </head>
 <body>
 <div id="app">
@@ -34,6 +36,8 @@ for (const id of Object.keys(db.scores).concat(Object.keys(db.ttrColors))) {
 save();
 
 let selected = null, tab = "score", entry = "", neg = false;
+// Once anyone has a color, only colored players are in the game.
+const active = () => { const c = db.players.filter(p => db.ttrColors[p.id]); return c.length ? c : db.players; };
 const colorOf = p => TTR_COLORS[db.ttrColors[p.id]] || "";
 const textOn = h => { const n = parseInt(h.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#111" : "#fff"; };
 const sum = a => a.reduce((t, n) => t + n, 0);
@@ -57,7 +61,9 @@ function render() {
         $("app").innerHTML = '<div class="empty"><p>Add at least two players first.</p><a class="back wide" href="players.html">Add players</a><a class="back" href="index.html">‹ Menu</a></div>';
         return;
     }
-    if (!ps.some(p => p.id === selected)) selected = ps[0].id;
+    const act = active();
+    if (!ps.some(p => p.id === selected)) selected = act[0].id;
+    if (tab !== "score" && !act.some(p => p.id === selected)) selected = act[0].id;
     const p = ps.find(q => q.id === selected), s = sc(p.id), c = colorOf(p);
     const onScore = tab === "score";
 
@@ -68,12 +74,15 @@ function render() {
 
     let main = "", sub = "", left = "", right = "";
     if (tab === "score") {
-        const rows = ps.map(q => ({ q, t: total(sc(q.id)) })).sort((a, b) => b.t - a.t);
+        const rows = act.map(q => ({ q, t: total(sc(q.id)) })).sort((a, b) => b.t - a.t);
         const rank = i => rows.findIndex(r => r.t === rows[i].t) + 1;
         const taken = new Set(ps.filter(q => q.id !== p.id).map(q => db.ttrColors[q.id]));
         const sw = Object.entries(TTR_COLORS).map(([k, col]) => `<button class="sw${db.ttrColors[p.id] === k ? " on" : ""}" data-act="color" data-c="${k}" style="background:${col}"${taken.has(k) ? " disabled" : ""}></button>`).join("")
             + '<button class="sw" data-act="color" data-c="">✕</button>';
+        const idle = ps.filter(q => !act.includes(q));
+        const idleRows = idle.length ? '<p class="note">Not playing. Pick a name to give it a color.</p>' + idle.map(q => `<button class="srow idle${q.id === selected ? " on" : ""}" data-act="pick" data-id="${q.id}"><span class="dot2" style="background:transparent"></span><span class="grow">${esc(q.name)}</span></button>`).join("") : "";
         main = rows.map((r, i) => `<button class="srow${r.q.id === selected ? " on" : ""}" data-act="pick" data-id="${r.q.id}"><span>${rank(i)}.</span><span class="dot2" style="background:${colorOf(r.q) || "transparent"}"></span><span class="grow">${esc(r.q.name)}</span><b>${r.t}</b></button>`).join("")
+            + idleRows
             + `<div class="card"><div>Color for ${esc(p.name)}</div><div class="swatches">${sw}</div></div><button class="wide" data-act="reset">Reset all scores</button>`;
     } else if (tab === "routes") {
         const n = Object.values(s.r).reduce((t, x) => t + x, 0);
@@ -101,8 +110,8 @@ function render() {
 $("app").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
-    const a = b.dataset.act, ps = db.players, s = sc(selected);
-    const i = ps.findIndex(p => p.id === selected);
+    const a = b.dataset.act, ps = active(), s = sc(selected);
+    const i = Math.max(0, ps.findIndex(p => p.id === selected));
     if (a === "tab") { tab = b.dataset.t; entry = ""; neg = false; }
     else if (a === "prev" || a === "next") { selected = ps[(i + (a === "next" ? 1 : ps.length - 1)) % ps.length].id; entry = ""; neg = false; }
     else if (a === "pick") selected = b.dataset.id;
