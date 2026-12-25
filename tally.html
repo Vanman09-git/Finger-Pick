@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -84,8 +85,8 @@ function render() {
             const cell = (i, c) => `<td><input inputmode="decimal" autocomplete="off" data-r="${i}" data-k="${c.key}" value="${esc(String(T.rounds[i][c.key] || ""))}"></td>`;
             const tools = '<div class="tools"><button data-act="addr">+ Round</button><button data-act="delr">− Round</button></div>';
             if (cols.length > 3) {
-                main = `<table class="flip"><thead><tr><th class="who2"></th>${T.rounds.map((_, i) => `<th>${i + 1}</th>`).join("")}<th>Total</th></tr></thead><tbody>`
-                    + cols.map(c => `<tr><th class="who2">${esc(c.name)}</th>${T.rounds.map((_, i) => cell(i, c)).join("")}<td class="sum" id="sum-${c.key}">${sumOf(c.key)}</td></tr>`).join("")
+                main = `<table class="flip"><thead><tr><th class="who2"></th><th class="tot">Total</th>${T.rounds.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr></thead><tbody>`
+                    + cols.map(c => `<tr><th class="who2">${esc(c.name)}</th><td class="tot" id="sum-${c.key}">${sumOf(c.key)}</td>${T.rounds.map((_, i) => cell(i, c)).join("")}</tr>`).join("")
                     + `</tbody></table>${tools}`;
             } else {
                 main = `<table><thead><tr><th class="rn"></th>${cols.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>`

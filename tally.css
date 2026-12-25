@@ -57,7 +57,10 @@ tfoot td.rn { border-top: none; }
 #main .trow button.tap { min-height: 80px; padding: 6px 8px; }
 #main .trow .big { font-size: 48px; }
 .trow .cnt { flex-direction: column; justify-content: center; gap: 6px; border-top: none; border-left: 2px solid var(--ink); padding: 4px 10px; }
-table.flip { width: auto; }
-.flip th, .flip td { white-space: nowrap; }
-.flip th.who2 { position: sticky; left: 56px; background: var(--bg); text-align: left; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 4px 10px 4px 0; z-index: 1; }
-.flip td.sum { font-size: 24px; text-align: center; padding: 0 10px; border-left: 3px double var(--ink); }
+table.flip { width: max-content; border-collapse: separate; border-spacing: 0; }
+.flip th, .flip td { border-bottom: 2px solid var(--ink); white-space: nowrap; }
+.flip th.who2 { position: sticky; left: 56px; z-index: 2; width: 84px; min-width: 84px; max-width: 84px; white-space: normal; word-break: break-word;
+    font-size: 18px; line-height: 1.1; text-align: left; background: var(--bg); padding: 6px 6px 6px 0; }
+.flip .tot { position: sticky; left: 140px; z-index: 2; width: 60px; min-width: 60px; text-align: center; background: var(--bg);
+    border-left: 2px solid var(--ink); border-right: 3px double var(--ink); font-size: 24px; padding: 0 4px; }
+.flip th.tot { font-size: 18px; font-weight: 400; }
