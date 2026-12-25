@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="tally.css">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Game Night">
 </head>
 <body>
 <div id="app">
@@ -21,6 +23,7 @@
 <script>
 db.tally = db.tally || { view: "setup", mode: "tally", teams: 0, assign: {}, tallies: {}, rounds: [{}] };
 const T = db.tally;
+T.style = T.style || "marks";
 let lastInput = null;
 
 const asg = p => T.assign[p.id] === undefined ? (T.teams ? 0 : 1) : T.assign[p.id];
@@ -61,18 +64,34 @@ function render() {
             + `<button class="wide" data-act="start"${cols.length ? "" : " disabled"}>Start</button><button class="wide" data-act="clear">Clear scores</button>`;
     } else {
         const seg = ["tally", "score"].map(m => `<button class="${T.mode === m ? "on" : ""}" data-act="mode" data-m="${m}">${m === "tally" ? "Tally" : "Score"}</button>`).join("");
-        bar = `<a class="back" href="index.html">‹ Menu</a><span class="seg">${seg}</span>${T.mode === "score" ? '<button data-act="sign">±</button>' : ""}<button data-act="setup">Setup</button>`;
+        bar = `<a class="back" href="index.html">‹ Menu</a><span class="seg">${seg}</span>${T.mode === "score" ? '<button data-act="sign">±</button>' : `<button data-act="style">${T.style === "number" ? "|||" : "123"}</button>`}<button data-act="setup">Setup</button>`;
         if (!cols.length) main = '<p>Nobody is playing yet.</p>';
         else if (T.mode === "tally") {
-            main = '<div class="cols">' + cols.map(c => { const n = T.tallies[c.key] || 0;
-                return `<div class="col"><div class="nm">${esc(c.name)}</div><div class="sb">${esc(c.sub)}</div>
-                    <button class="tap" data-act="mark" data-k="${c.key}">${tallySvg(n)}</button>
-                    <div class="cnt"><button data-act="unmark" data-k="${c.key}">−</button><b>${n}</b></div></div>`; }).join("") + "</div>";
+            const plain = T.style === "number";
+            const face = n => plain ? `<span class="big">${n}</span>` : tallySvg(n);
+            if (cols.length > 3) {
+                main = '<div class="rows">' + cols.map(c => { const n = T.tallies[c.key] || 0;
+                    return `<div class="trow"><div class="who"><div class="nm">${esc(c.name)}</div><div class="sb">${esc(c.sub)}</div></div>
+                        <button class="tap" data-act="mark" data-k="${c.key}">${face(n)}</button>
+                        <div class="cnt">${plain ? "" : `<b>${n}</b>`}<button data-act="unmark" data-k="${c.key}">−</button></div></div>`; }).join("") + "</div>";
+            } else {
+                main = '<div class="cols">' + cols.map(c => { const n = T.tallies[c.key] || 0;
+                    return `<div class="col"><div class="nm">${esc(c.name)}</div><div class="sb">${esc(c.sub)}</div>
+                        <button class="tap" data-act="mark" data-k="${c.key}">${face(n)}</button>
+                        <div class="cnt"><button data-act="unmark" data-k="${c.key}">−</button>${plain ? "" : `<b>${n}</b>`}</div></div>`; }).join("") + "</div>";
+            }
         } else {
-            main = `<table><thead><tr><th class="rn"></th>${cols.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>`
-                + T.rounds.map((r, i) => `<tr><td class="rn">${i + 1}</td>${cols.map(c => `<td><input inputmode="decimal" autocomplete="off" data-r="${i}" data-k="${c.key}" value="${esc(String(r[c.key] || ""))}"></td>`).join("")}</tr>`).join("")
-                + `</tbody><tfoot><tr><td class="rn"></td>${cols.map(c => `<td id="sum-${c.key}">${sumOf(c.key)}</td>`).join("")}</tr></tfoot></table>
-                <div class="tools"><button data-act="addr">+ Round</button><button data-act="delr">− Round</button></div>`;
+            const cell = (i, c) => `<td><input inputmode="decimal" autocomplete="off" data-r="${i}" data-k="${c.key}" value="${esc(String(T.rounds[i][c.key] || ""))}"></td>`;
+            const tools = '<div class="tools"><button data-act="addr">+ Round</button><button data-act="delr">− Round</button></div>';
+            if (cols.length > 3) {
+                main = `<table class="flip"><thead><tr><th class="who2"></th>${T.rounds.map((_, i) => `<th>${i + 1}</th>`).join("")}<th>Total</th></tr></thead><tbody>`
+                    + cols.map(c => `<tr><th class="who2">${esc(c.name)}</th>${T.rounds.map((_, i) => cell(i, c)).join("")}<td class="sum" id="sum-${c.key}">${sumOf(c.key)}</td></tr>`).join("")
+                    + `</tbody></table>${tools}`;
+            } else {
+                main = `<table><thead><tr><th class="rn"></th>${cols.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>`
+                    + T.rounds.map((r, i) => `<tr><td class="rn">${i + 1}</td>${cols.map(c => cell(i, c)).join("")}</tr>`).join("")
+                    + `</tbody><tfoot><tr><td class="rn"></td>${cols.map(c => `<td id="sum-${c.key}">${sumOf(c.key)}</td>`).join("")}</tr></tfoot></table>${tools}`;
+            }
         }
     }
     $("bar").innerHTML = bar;
@@ -100,6 +119,7 @@ $("app").addEventListener("click", e => {
     else if (a === "start") T.view = "sheet";
     else if (a === "setup") T.view = "setup";
     else if (a === "mode") T.mode = b.dataset.m;
+    else if (a === "style") T.style = T.style === "number" ? "marks" : "number";
     else if (a === "mark") T.tallies[k] = (T.tallies[k] || 0) + 1;
     else if (a === "unmark") T.tallies[k] = Math.max(0, (T.tallies[k] || 0) - 1);
     else if (a === "addr") T.rounds.push({});

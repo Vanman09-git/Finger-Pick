@@ -1,3 +1,4 @@
+
 /* Tally theme: pencil and paper. Override any variable from shared.css here. */
 :root {
     --bg: #f7f2e4;
@@ -47,3 +48,16 @@ td input { width: 100%; min-width: 64px; border: none; background: transparent; 
 tfoot td { border-top: 3px double var(--ink); font-size: 26px; text-align: center; padding: 6px 2px; }
 tfoot td.rn { border-top: none; }
 .tools { display: flex; gap: 10px; margin-top: 14px; }
+.big { font-size: 72px; margin: auto; line-height: 1; }
+.rows { display: flex; flex-direction: column; }
+.trow { display: flex; align-items: stretch; border-bottom: 2px solid var(--ink); min-height: 84px; }
+.who { width: 88px; flex: none; border-right: 2px solid var(--ink); padding: 6px; display: flex; flex-direction: column; justify-content: center; }
+.who .nm { font-size: 20px; border-bottom: none; text-align: left; }
+.who .sb { text-align: left; min-height: 0; }
+#main .trow button.tap { min-height: 80px; padding: 6px 8px; }
+#main .trow .big { font-size: 48px; }
+.trow .cnt { flex-direction: column; justify-content: center; gap: 6px; border-top: none; border-left: 2px solid var(--ink); padding: 4px 10px; }
+table.flip { width: auto; }
+.flip th, .flip td { white-space: nowrap; }
+.flip th.who2 { position: sticky; left: 56px; background: var(--bg); text-align: left; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 4px 10px 4px 0; z-index: 1; }
+.flip td.sum { font-size: 24px; text-align: center; padding: 0 10px; border-left: 3px double var(--ink); }
