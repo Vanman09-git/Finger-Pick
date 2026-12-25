@@ -97,6 +97,7 @@ function render() {
     }
     $("bar").innerHTML = bar;
     $("main").innerHTML = main;
+    $("main").className = T.view !== "setup" && T.mode === "score" && cols.length > 3 ? "flipmode" : "";
 }
 
 function updateSums() {
@@ -107,6 +108,7 @@ $("app").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     const a = b.dataset.act, k = b.dataset.k;
+    if (a === "sign") { if (typeof PointerEvent === "undefined") flipSign(); return; }
     if (a === "tdec" || a === "tinc") {
         const n = Math.max(0, Math.min(Math.min(6, db.players.length), T.teams + (a === "tinc" ? 1 : -1)));
         if (!n !== !T.teams) T.assign = {};
@@ -128,15 +130,6 @@ $("app").addEventListener("click", e => {
         if (T.rounds.length < 2) return;
         if (Object.values(T.rounds[T.rounds.length - 1]).some(v => v) && !confirm("Delete the last round?")) return;
         T.rounds.pop();
-    }
-    else if (a === "sign") {
-        if (!lastInput) return;
-        const v = lastInput.value.trim();
-        lastInput.value = v.startsWith("-") ? v.slice(1) : "-" + v;
-        T.rounds[+lastInput.dataset.r][lastInput.dataset.k] = lastInput.value;
-        save();
-        updateSums();
-        return;
     }
     else if (a === "clear") {
         if (!confirm("Clear all tallies and scores?")) return;
@@ -162,12 +155,24 @@ $("app").addEventListener("focusin", e => {
     if (e.target.dataset && e.target.dataset.r !== undefined) lastInput = e.target;
 });
 
-// Keep the keyboard open when tapping the +/- button.
-for (const ev of ["pointerdown", "mousedown", "touchstart"]) {
-    $("app").addEventListener(ev, e => {
-        if (e.target.closest && e.target.closest('[data-act="sign"]')) e.preventDefault();
-    }, { passive: false });
+// +/- flips the sign of the score being edited (or the last one edited).
+// It runs on pointerdown and cancels the default so the keyboard stays open.
+function flipSign() {
+    const f = document.activeElement;
+    const el = f && f.dataset && f.dataset.r !== undefined ? f : lastInput;
+    if (!el || !T.rounds[+el.dataset.r]) return;
+    const r = +el.dataset.r, k = el.dataset.k;
+    const v = String(T.rounds[r][k] || "").trim();
+    const next = v.startsWith("-") ? v.slice(1) : "-" + v;
+    T.rounds[r][k] = next;
+    save();
+    if (el.isConnected === false) render(); else el.value = next;
+    updateSums();
 }
+
+$("app").addEventListener("pointerdown", e => {
+    if (e.target.closest && e.target.closest('[data-act="sign"]')) { e.preventDefault(); flipSign(); }
+});
 
 render();
 </script>
